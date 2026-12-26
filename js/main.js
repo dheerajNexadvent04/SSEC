@@ -380,6 +380,165 @@
     });
   })();
 
+  /* ---------- Video reels ---------- */
+  (function videoReels() {
+    var scroller = $("[data-reels]");
+    if (!scroller) return;
+    var reels = $$(".reel", scroller);
+    var prevBtn = $("[data-reels-prev]");
+    var nextBtn = $("[data-reels-next]");
+
+    // Arrow buttons scroll by roughly one screen of cards
+    function step() {
+      var gap = 20, w = reels[0].getBoundingClientRect().width + gap;
+      return Math.max(w, Math.floor(scroller.clientWidth * 0.8 / w) * w);
+    }
+    function syncArrows() {
+      var max = scroller.scrollWidth - scroller.clientWidth - 2;
+      prevBtn.disabled = scroller.scrollLeft <= 2;
+      nextBtn.disabled = scroller.scrollLeft >= max;
+    }
+    prevBtn.addEventListener("click", function () { scroller.scrollBy({ left: -step(), behavior: reduceMotion ? "auto" : "smooth" }); });
+    nextBtn.addEventListener("click", function () { scroller.scrollBy({ left: step(), behavior: reduceMotion ? "auto" : "smooth" }); });
+    scroller.addEventListener("scroll", syncArrows, { passive: true });
+    window.addEventListener("resize", syncArrows);
+    syncArrows();
+
+    // Inline muted video for each card (MP4 reels only)
+    var inlineVideos = [];
+    var modalOpen = false;
+    function inlineVideo(reel) {
+      if (reel._vid || reel.dataset.missing || !reel.dataset.video) return reel._vid || null;
+      var vid = document.createElement("video");
+      vid.className = "reel__preview";
+      vid.muted = true; vid.loop = true; vid.playsInline = true;
+      vid.setAttribute("muted", ""); vid.setAttribute("playsinline", "");
+      vid.preload = "metadata";
+      vid.setAttribute("aria-hidden", "true");
+      vid.addEventListener("playing", function () { reel.classList.add("is-previewing"); });
+      vid.addEventListener("error", function () {
+        reel.dataset.missing = "1"; reel.classList.remove("is-previewing"); vid.remove(); reel._vid = null;
+      });
+      vid.src = reel.dataset.video;
+      reel.insertBefore(vid, reel.firstChild);
+      reel._vid = vid;
+      inlineVideos.push(vid);
+      return vid;
+    }
+    function playInline(reel) {
+      if (modalOpen) return;
+      var vid = inlineVideo(reel);
+      if (vid) { var p = vid.play(); if (p && p.catch) p.catch(function () {}); }
+    }
+    function pauseInline(reel) { if (reel._vid) reel._vid.pause(); }
+    // Every reel plays (muted, looping) whenever the reel row is on screen
+    var inView = false;
+    function playAll() { if (inView && !document.hidden) reels.forEach(playInline); }
+    function pauseAll() { reels.forEach(pauseInline); }
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (entries) {
+        inView = entries[0].isIntersecting;
+        inView ? playAll() : pauseAll();
+      }, { rootMargin: "150px 0px" }).observe(scroller);
+    } else {
+      inView = true; playAll();
+    }
+    document.addEventListener("visibilitychange", function () { document.hidden ? pauseAll() : playAll(); });
+
+    // Full-screen player
+    var modal = $("#reel-modal");
+    if (!modal || typeof modal.showModal !== "function") return;
+    var video = $(".reel-modal__video", modal);
+    var frame = $(".reel-modal__frame", modal);
+    var empty = $(".reel-modal__empty", modal);
+    var title = $(".reel-modal__title", modal);
+    var autoToggle = $("#reel-autoplay", modal);
+    var current = 0;
+
+    // Autoplay switch: on = start videos automatically and move to the next one at the end
+    try { if (localStorage.getItem("ssec-reel-autoplay") === "off") autoToggle.checked = false; } catch (e) {}
+    function autoOn() { return autoToggle.checked; }
+    autoToggle.addEventListener("change", function () {
+      try { localStorage.setItem("ssec-reel-autoplay", autoOn() ? "on" : "off"); } catch (e) {}
+      if (autoOn() && !video.hidden && video.paused && video.getAttribute("src")) playModal();
+    });
+    function playModal() {
+      video.muted = false;
+      var p = video.play();
+      // If the browser blocks sound, fall back to muted playback rather than not playing
+      if (p && p.catch) p.catch(function () { video.muted = true; video.play().catch(function () {}); });
+    }
+
+    function showEmpty(reel) {
+      video.hidden = true;
+      empty.hidden = false;
+      empty.style.backgroundImage = "url('" + reel.querySelector(".reel__poster").getAttribute("src") + "')";
+    }
+    function stop(full) {
+      video.pause();
+      if (full) { video.removeAttribute("src"); video.load(); }
+      frame.innerHTML = "";
+    }
+    function show(i) {
+      current = (i + reels.length) % reels.length;
+      var reel = reels[current];
+      stop();
+      title.textContent = reel.dataset.title || "";
+      empty.hidden = true;
+      frame.hidden = true;
+      video.hidden = false;
+      if (reel.dataset.youtube) {
+        stop(true);
+        video.hidden = true;
+        frame.hidden = false;
+        frame.innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(reel.dataset.youtube) +
+          '?autoplay=' + (autoOn() ? 1 : 0) + '&playsinline=1&rel=0" title="' + (reel.dataset.title || "Video").replace(/"/g, "&quot;") +
+          '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+      } else if (reel.dataset.video && !reel.dataset.missing) {
+        video.poster = reel.querySelector(".reel__poster").getAttribute("src");
+        video.src = reel.dataset.video;
+        if (autoOn()) playModal();
+      } else {
+        showEmpty(reel);
+      }
+    }
+    video.addEventListener("error", function () {
+      // Only a real "not found / unsupported" error for the clip that is showing now counts as missing
+      var reel = reels[current];
+      if (!video.error || video.error.code !== 4) return;
+      if (!reel.dataset.video || video.currentSrc.indexOf(reel.dataset.video.replace(/^\.?\//, "")) === -1) return;
+      reel.dataset.missing = "1";
+      showEmpty(reel);
+    });
+    // Auto-advance to the next reel when one finishes (only with Autoplay on)
+    video.addEventListener("ended", function () { if (autoOn()) show(current + 1); });
+
+    reels.forEach(function (reel, i) {
+      reel.addEventListener("click", function () {
+        modalOpen = true;
+        inlineVideos.forEach(function (v) { v.pause(); });
+        modal.showModal();
+        document.documentElement.style.overflow = "hidden";
+        show(i);
+      });
+    });
+    $("[data-reel-prev]", modal).addEventListener("click", function () { show(current - 1); });
+    $("[data-reel-next]", modal).addEventListener("click", function () { show(current + 1); });
+    $("[data-reel-close]", modal).addEventListener("click", function () { modal.close(); });
+    modal.addEventListener("click", function (e) { if (e.target === modal) modal.close(); });
+    modal.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { e.preventDefault(); show(current + 1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); show(current - 1); }
+    });
+    modal.addEventListener("close", function () {
+      stop(true);
+      modalOpen = false;
+      playAll();
+      document.documentElement.style.overflow = "";
+      reels[current].focus({ preventScroll: true });
+    });
+  })();
+
   /* ---------- Footer year ---------- */
   var y = $("[data-year]");
   if (y) y.textContent = new Date().getFullYear();

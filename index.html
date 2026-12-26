@@ -26,6 +26,9 @@
     <symbol id="i-arrow-ur" viewBox="0 0 24 24"><path d="M7 17L17 7M8.5 7H17v8.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z" fill="currentColor"/></symbol>
     <symbol id="i-quote" viewBox="0 0 60 40"><path transform="translate(13 8)" d="M7 0A7 7 0 0 1 14 7v2c0 7-4 12.5-10.5 14.8-1.2.4-2-1-1-1.8C5.8 19.4 7.4 16.8 7.9 14A7 7 0 1 1 7 0z" fill="currentColor"/><path transform="translate(33 8)" d="M7 0A7 7 0 0 1 14 7v2c0 7-4 12.5-10.5 14.8-1.2.4-2-1-1-1.8C5.8 19.4 7.4 16.8 7.9 14A7 7 0 1 1 7 0z" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.52.85l10.4-6.5a1 1 0 0 0 0-1.7L9.52 4.65A1 1 0 0 0 8 5.5z" fill="currentColor"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m6-6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-headset" viewBox="0 0 24 24"><path d="M4 13v-1a8 8 0 0 1 16 0v1M4 13a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2v-2zm16 0a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2v-2zM18 17v.5a3.5 3.5 0 0 1-3.5 3.5H12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </svg>
 
@@ -372,51 +375,51 @@
       </div>
     </section>
 
-    <!-- ============ TESTIMONIALS ============ -->
-    <!-- TODO: replace placeholder testimonials (name/quote from the design) with real student quotes -->
-    <section class="section" aria-labelledby="stories-title">
+    <!-- ============ VIDEO REELS ============ -->
+    <!-- Each reel plays the MP4 in data-video (drop files into assets/videos/ as reel-1.mp4 … reel-6.mp4, vertical 9:16).
+         For a YouTube Short instead, replace data-video with data-youtube="VIDEO_ID". -->
+    <section class="section reels" aria-labelledby="reels-title">
       <div class="container">
         <div class="section-head">
           <div class="section-head__main reveal">
             <p class="eyebrow">Student Experiences</p>
-            <h2 class="h-display h-display--tight" id="stories-title">Every Student has a Story</h2>
+            <h2 class="h-display h-display--tight" id="reels-title">Every Student has a Story</h2>
           </div>
-          <p class="lead section-head__aside section-head__aside--narrow reveal" style="--d:.1s">Discover the experiences and learning journeys of our student community.</p>
+          <div class="reels__aside reveal" style="--d:.1s">
+            <p class="lead">Watch short reels from our classrooms, labs and training sessions.</p>
+            <div class="reels__nav">
+              <button type="button" class="reels__arrow" data-reels-prev aria-label="Previous reels"><svg aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+              <button type="button" class="reels__arrow" data-reels-next aria-label="Next reels"><svg aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+            </div>
+          </div>
         </div>
-
-        <div class="marquee marquee--stories reveal" data-marquee>
-          <div class="marquee__track">
-            <blockquote class="story">
-              <svg class="story__quote" aria-hidden="true"><use href="#i-quote"/></svg>
-              <p class="story__text">Expert guidance and proven techniques that help students build confidence, improve skills and make steady progress.</p>
-              <footer class="story__by"><span class="story__avatar" aria-hidden="true">AS</span><span><cite>Amandeep Singh</cite><small>Student</small></span></footer>
-            </blockquote>
-            <blockquote class="story">
-              <svg class="story__quote" aria-hidden="true"><use href="#i-quote"/></svg>
-              <p class="story__text">Expert guidance and proven techniques that help students build confidence, improve skills and make steady progress.</p>
-              <footer class="story__by"><span class="story__avatar" aria-hidden="true">AS</span><span><cite>Amandeep Singh</cite><small>Student</small></span></footer>
-            </blockquote>
-            <blockquote class="story">
-              <svg class="story__quote" aria-hidden="true"><use href="#i-quote"/></svg>
-              <p class="story__text">Expert guidance and proven techniques that help students build confidence, improve skills and make steady progress.</p>
-              <footer class="story__by"><span class="story__avatar" aria-hidden="true">AS</span><span><cite>Amandeep Singh</cite><small>Student</small></span></footer>
-            </blockquote>
-            <blockquote class="story">
-              <svg class="story__quote" aria-hidden="true"><use href="#i-quote"/></svg>
-              <p class="story__text">Expert guidance and proven techniques that help students build confidence, improve skills and make steady progress.</p>
-              <footer class="story__by"><span class="story__avatar" aria-hidden="true">AS</span><span><cite>Amandeep Singh</cite><small>Student</small></span></footer>
-            </blockquote>
-            <blockquote class="story">
-              <svg class="story__quote" aria-hidden="true"><use href="#i-quote"/></svg>
-              <p class="story__text">Expert guidance and proven techniques that help students build confidence, improve skills and make steady progress.</p>
-              <footer class="story__by"><span class="story__avatar" aria-hidden="true">AS</span><span><cite>Amandeep Singh</cite><small>Student</small></span></footer>
-            </blockquote>
-            <blockquote class="story">
-              <svg class="story__quote" aria-hidden="true"><use href="#i-quote"/></svg>
-              <p class="story__text">Expert guidance and proven techniques that help students build confidence, improve skills and make steady progress.</p>
-              <footer class="story__by"><span class="story__avatar" aria-hidden="true">AS</span><span><cite>Amandeep Singh</cite><small>Student</small></span></footer>
-            </blockquote>
-          </div>
+      </div>
+      <div class="scroller reels__scroller" data-drag-scroll data-reels>
+        <div class="scroller__track">
+          <button class="reel" type="button" data-video="assets/videos/reel-1.mp4" data-title="Life as an SSEC student" aria-label="Open video: Life as an SSEC student">
+            <img class="reel__poster" src="assets/images/reels/reel-1.jpg" alt="" width="540" height="960" loading="lazy">
+            <span class="reel__caption"><small>Student life</small><strong>Life as an SSEC student</strong></span>
+          </button>
+          <button class="reel" type="button" data-video="assets/videos/reel-2.mp4" data-title="Practising vital signs checks" aria-label="Open video: Practising vital signs checks">
+            <img class="reel__poster" src="assets/images/reels/reel-2.jpg" alt="" width="540" height="960" loading="lazy">
+            <span class="reel__caption"><small>Practical training</small><strong>Practising vital signs checks</strong></span>
+          </button>
+          <button class="reel" type="button" data-video="assets/videos/reel-3.mp4" data-title="Learning anatomy, hands-on" aria-label="Open video: Learning anatomy, hands-on">
+            <img class="reel__poster" src="assets/images/reels/reel-3.jpg" alt="" width="540" height="960" loading="lazy">
+            <span class="reel__caption"><small>Classroom</small><strong>Learning anatomy, hands-on</strong></span>
+          </button>
+          <button class="reel" type="button" data-video="assets/videos/reel-4.mp4" data-title="Inside our laboratory" aria-label="Open video: Inside our laboratory">
+            <img class="reel__poster" src="assets/images/reels/reel-4.jpg" alt="" width="540" height="960" loading="lazy">
+            <span class="reel__caption"><small>Medical Lab Technology</small><strong>Inside our laboratory</strong></span>
+          </button>
+          <button class="reel" type="button" data-video="assets/videos/reel-5.mp4" data-title="Clinical training on the ward" aria-label="Open video: Clinical training on the ward">
+            <img class="reel__poster" src="assets/images/reels/reel-5.jpg" alt="" width="540" height="960" loading="lazy">
+            <span class="reel__caption"><small>Hospital careers</small><strong>Clinical training on the ward</strong></span>
+          </button>
+          <button class="reel" type="button" data-video="assets/videos/reel-6.mp4" data-title="Exam day at SSEC" aria-label="Open video: Exam day at SSEC">
+            <img class="reel__poster" src="assets/images/reels/reel-6.jpg" alt="" width="540" height="960" loading="lazy">
+            <span class="reel__caption"><small>Campus life</small><strong>Exam day at SSEC</strong></span>
+          </button>
         </div>
       </div>
     </section>
@@ -550,6 +553,28 @@
       </div>
     </div>
   </footer>
+
+  <!-- ============ REEL PLAYER ============ -->
+  <dialog class="reel-modal" id="reel-modal" aria-label="Video player">
+    <label class="reel-modal__auto">
+      <input type="checkbox" id="reel-autoplay" checked>
+      <span class="switch" aria-hidden="true"></span>
+      <span>Autoplay</span>
+    </label>
+    <button class="reel-modal__close" type="button" data-reel-close aria-label="Close video">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button class="reel-modal__nav reel-modal__nav--prev" type="button" data-reel-prev aria-label="Previous video"><svg aria-hidden="true"><use href="#i-arrow-left"/></svg></button>
+    <figure class="reel-modal__stage">
+      <video class="reel-modal__video" playsinline controls preload="metadata"></video>
+      <div class="reel-modal__frame" hidden></div>
+      <div class="reel-modal__empty" hidden>
+        <p>This video will be added soon.</p>
+      </div>
+      <figcaption class="reel-modal__title"></figcaption>
+    </figure>
+    <button class="reel-modal__nav reel-modal__nav--next" type="button" data-reel-next aria-label="Next video"><svg aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+  </dialog>
 
   <!-- ============ APPLY FOR ADMISSION POPUP ============ -->
   <!-- Set data-endpoint to the URL that should receive the multipart form (e.g. your backend or form service). -->
