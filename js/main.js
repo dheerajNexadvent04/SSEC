@@ -1,4 +1,4 @@
-/* SSEC homepage interactions */
+/* SSEC site interactions (all pages) */
 (function () {
   "use strict";
 
@@ -126,7 +126,7 @@
       btn.addEventListener("click", function () {
         var wasOpen = item.classList.contains("is-open");
         // Careers + Why SSEC always keep one item open; FAQ items can all close
-        if (wasOpen && group.dataset.accordion !== "faq") return;
+        if (wasOpen && group.dataset.accordion !== "faq" && group.dataset.accordion !== "curriculum") return;
         items.forEach(function (other) {
           other.classList.remove("is-open");
           other.querySelector("button").setAttribute("aria-expanded", "false");
@@ -195,19 +195,40 @@
     });
   });
 
-  /* ---------- Stats count-up ---------- */
+  /* ---------- Stats count-up ----------
+     Each number counts from 0 to its data-count value when it scrolls into
+     view, and again whenever the visitor scrolls away and comes back.
+     A changing number doesn't move anything on screen, so it also runs when
+     reduced motion is requested (only faster). */
+  var counters = $$("[data-count]");
   function countUp(el) {
-    var target = parseInt(el.dataset.count, 10);
-    if (reduceMotion || !target) return;
-    var start = null, dur = 1400;
-    function step(t) {
-      if (!start) start = t;
-      var p = Math.min((t - start) / dur, 1);
-      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
-      if (p < 1) requestAnimationFrame(step);
-    }
+    var target = parseInt(el.dataset.count, 10) || 0;
+    var dur = reduceMotion ? 600 : 1800, delay = reduceMotion ? 0 : 250;
+    cancelAnimationFrame(el._raf);
     el.textContent = "0";
-    requestAnimationFrame(step);
+    var start = null;
+    function step(t) {
+      if (start === null) start = t + delay;
+      var p = Math.max(0, Math.min((t - start) / dur, 1));
+      el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))); /* ease-out */
+      if (p < 1) el._raf = requestAnimationFrame(step);
+    }
+    el._raf = requestAnimationFrame(step);
+  }
+  if (counters.length && "IntersectionObserver" in window) {
+    var countIO = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var el = entry.target;
+        if (entry.intersectionRatio >= 0.99) {          /* number fully on screen */
+          if (!el._counted) { el._counted = true; countUp(el); }
+        } else if (!entry.isIntersecting) {             /* fully off screen: reset */
+          el._counted = false;
+          cancelAnimationFrame(el._raf);
+          el.textContent = "0";
+        }
+      });
+    }, { threshold: [0, 1] });
+    counters.forEach(function (el) { el.textContent = "0"; countIO.observe(el); });
   }
 
   /* ---------- Reveal on scroll ---------- */
@@ -216,7 +237,6 @@
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
         entry.target.classList.add("is-visible");
-        $$("[data-count]", entry.target).forEach(countUp);
         io.unobserve(entry.target);
       });
     }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
@@ -536,6 +556,152 @@
       playAll();
       document.documentElement.style.overflow = "";
       reels[current].focus({ preventScroll: true });
+    });
+  })();
+
+  /* ---------- About: values slider ---------- */
+  (function valuesSlider() {
+    var root = $("[data-values]");
+    if (!root) return;
+    var slides = $$(".values__slide", root);
+    var bar = $(".values__progress", root);
+    var index = 0, timer = null;
+    function go(i) {
+      index = (i + slides.length) % slides.length;
+      slides.forEach(function (s, n) {
+        s.classList.toggle("is-active", n === index);
+        s.setAttribute("aria-hidden", String(n !== index));
+      });
+      bar.style.width = (100 / slides.length) + "%";
+      bar.style.left = (100 / slides.length * index) + "%";
+      restart();
+    }
+    function restart() {
+      clearTimeout(timer);
+      if (!reduceMotion) timer = setTimeout(function () { go(index + 1); }, 7000);
+    }
+    $("[data-values-prev]", root).addEventListener("click", function () { go(index - 1); });
+    $("[data-values-next]", root).addEventListener("click", function () { go(index + 1); });
+    root.addEventListener("mouseenter", function () { clearTimeout(timer); });
+    root.addEventListener("mouseleave", restart);
+    root.addEventListener("focusin", function () { clearTimeout(timer); });
+    go(0);
+  })();
+
+  /* ---------- Contact: enquiry form ---------- */
+  (function enquiryForm() {
+    var form = $("#enquiry-form");
+    if (!form) return;
+    var status = $(".enquiry-form__status", form);
+    var submit = $(".enquiry-form__submit", form);
+    var course = $("#e-course", form);
+    var syncCourse = function () { course.classList.toggle("is-empty", !course.value); };
+    // contact.html?course=Medical%20Laboratory%20Technology preselects the course
+    var wanted = new URLSearchParams(location.search).get("course");
+    if (wanted) {
+      var opt = $$("option", course).filter(function (o) { return o.value === wanted; })[0];
+      if (opt) course.value = opt.value;
+    }
+    course.addEventListener("change", syncCourse);
+    syncCourse();
+
+    function validate(field) {
+      var wrap = field.closest(".e-field");
+      var err = $(".field__error", wrap);
+      var msg = "";
+      if (field.validity.valueMissing) msg = "This field is required.";
+      else if (field.validity.typeMismatch) msg = "Please enter a valid email address.";
+      else if (field.validity.patternMismatch) msg = "Please enter a valid phone number.";
+      wrap.classList.toggle("is-invalid", !!msg);
+      if (msg && !err) { err = document.createElement("span"); err.className = "field__error"; wrap.appendChild(err); }
+      if (err) err.textContent = msg;
+      return !msg;
+    }
+    var fields = $$("input, select, textarea", form);
+    fields.forEach(function (f) {
+      f.addEventListener("blur", function () { if (f.value) validate(f); });
+      f.addEventListener("input", function () { if (f.closest(".is-invalid")) validate(f); });
+    });
+
+    function show(msg, ok) {
+      status.hidden = false;
+      status.textContent = msg;
+      status.classList.toggle("is-success", !!ok);
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var firstBad = null;
+      fields.forEach(function (f) { if (!validate(f) && !firstBad) firstBad = f; });
+      if (firstBad) { firstBad.focus(); return; }
+      var data = new FormData(form);
+      var endpoint = form.dataset.endpoint;
+      if (!endpoint) {
+        // No backend configured yet: hand the enquiry to the visitor's email app
+        var body = "Name: " + data.get("name") + "\nPhone: " + data.get("phone") + "\nEmail: " + data.get("email") +
+          "\nCourse: " + (data.get("course") || "Not sure yet") + "\n\n" + data.get("message");
+        location.href = "mailto:admissions@ssec.in?subject=" + encodeURIComponent("Course enquiry from " + data.get("name")) +
+          "&body=" + encodeURIComponent(body);
+        show("Your email app should open with your message ready to send. You can also call us on (+91) 7082422231.", true);
+        return;
+      }
+      submit.disabled = true;
+      fetch(endpoint, { method: "POST", body: data, headers: { Accept: "application/json" } })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          form.reset();
+          setTimeout(syncCourse, 0);
+          show("Thank you! Our admissions team will get back to you soon.", true);
+        })
+        .catch(function () {
+          show("Sorry, your message could not be sent. Please call (+91) 7082422231 or email admissions@ssec.in.");
+        })
+        .then(function () { submit.disabled = false; });
+    });
+  })();
+
+  /* ---------- Gallery: lightbox ---------- */
+  (function lightbox() {
+    var box = $("#lightbox");
+    if (!box || typeof box.showModal !== "function") return;
+    var photos = $$("[data-lightbox]");
+    var img = $(".lightbox__img", box);
+    var count = $(".lightbox__count", box);
+    var index = 0;
+    function show(i) {
+      index = (i + photos.length) % photos.length;
+      var src = photos[index].getAttribute("href");
+      img.src = src;
+      img.alt = $("img", photos[index]).alt;
+      count.textContent = (index + 1) + " / " + photos.length;
+    }
+    photos.forEach(function (a, i) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        show(i);
+        box.showModal();
+        document.documentElement.style.overflow = "hidden";
+      });
+    });
+    box.addEventListener("close", function () {
+      document.documentElement.style.overflow = "";
+      photos[index].focus({ preventScroll: true });
+    });
+    $("[data-lb-prev]", box).addEventListener("click", function () { show(index - 1); });
+    $("[data-lb-next]", box).addEventListener("click", function () { show(index + 1); });
+    $("[data-lb-close]", box).addEventListener("click", function () { box.close(); });
+    box.addEventListener("click", function (e) { if (e.target === box) box.close(); });
+    box.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") show(index - 1);
+      if (e.key === "ArrowRight") show(index + 1);
+    });
+    var startX = null;
+    box.addEventListener("touchstart", function (e) { startX = e.touches[0].clientX; }, { passive: true });
+    box.addEventListener("touchend", function (e) {
+      if (startX === null) return;
+      var dx = e.changedTouches[0].clientX - startX;
+      if (Math.abs(dx) > 50) show(index + (dx < 0 ? 1 : -1));
+      startX = null;
     });
   })();
 
