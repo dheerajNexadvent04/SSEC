@@ -1321,6 +1321,8 @@ address { font-style: normal; }
   .hero-light .site-header:not(.is-scrolled) .nav__dropdown-toggle { color: var(--light); }
   .hero__aside .btn { width: 100%; }
 
+  /* one size for every section title on phones */
+  .h-display, .h-display--tight, .h-display--42 { font-size: 32px; line-height: 36px; }
   .intro__title { margin-bottom: 32px; }
   .intro__grid { grid-template-columns: 1fr; }
   .intro__media { aspect-ratio: 608 / 372; }
@@ -1877,7 +1879,7 @@ a.spec-card:hover { border-color: rgba(121, 0, 0, 0.45); box-shadow: 0 12px 28px
   .page-hero { min-height: 280px; }
   .page-hero--compact { min-height: 170px; }
   .page-hero__text { font-size: 16px; margin-top: 18px; }
-  .about-intro { padding-top: 48px; }
+  .about-intro { padding-top: var(--section-gap); }
   .years { flex-direction: column; align-items: flex-start; gap: 14px; padding: 24px; }
   .years__num { font-size: 60px; }
   .years__text { padding-left: 0; padding-top: 14px; border-left: 0; border-top: 1px solid rgba(242, 242, 242, 0.6); font-size: 21px; line-height: 26px; }
@@ -1886,13 +1888,13 @@ a.spec-card:hover { border-color: rgba(121, 0, 0, 0.45); box-shadow: 0 12px 28px
   .track-link { flex: 1 1 100%; }
   .explore .btn-know { width: 100%; }
   .card-grid, .card-grid--4, .contact-cards .card-grid--4 { grid-template-columns: 1fr; }
-  .img-card__title { font-size: 25px; line-height: 30px; }
-  .infra { padding-block: 56px 48px; }
+  .img-card__title, .card-grid--4 .img-card__title { font-size: 23px; line-height: 31px; }
+  .infra { padding-block: var(--section-gap); }
   .enquiry { margin-inline: calc(-1 * var(--gutter)); padding: 36px var(--gutter); }
   .enquiry-form { grid-template-columns: 1fr; }
   .e-field--half { grid-column: 1 / -1; }
   .enquiry__map { height: 240px; }
-  .gallery-page { padding-block: 48px 56px; }
+  .gallery-page { padding-block: var(--section-gap); }
   .photo-grid { gap: 12px; }
   .photo-grid, .photo-col, .photo-pair, .photo-right { gap: 12px; }
   .lightbox__img { max-width: calc(100vw - 24px); }
@@ -1900,11 +1902,25 @@ a.spec-card:hover { border-color: rgba(121, 0, 0, 0.45); box-shadow: 0 12px 28px
   .lightbox__btn--prev { left: 14px; }
   .lightbox__btn--next { right: 14px; }
   .course-hero__copy { padding-block: 48px; }
-  .course-hero__eyebrow { font-size: 12px; }
+  .course-hero__eyebrow { font-size: 14px; line-height: 21px; }
   .overview__panel { padding: 80px 22px 48px; }
   .facts { margin-inline: 14px; padding: 28px 24px; }
-  .facts dd { font-size: 24px; line-height: 30px; }
+  .facts dd { font-size: 22px; line-height: 28px; }
   .specs { padding-block: 60px; }
-  .spec-card__title { font-size: 24px; line-height: 28px; }
-  .careers-page { padding-top: 60px; }
+  .spec-card__title { font-size: 23px; line-height: 31px; }
+  .careers-page { padding-top: var(--section-gap); }
+
+  /* Match the homepage's mobile type scale and spacing */
+  .page-hero__title,
+  .page-hero--photo .page-hero__title,
+  .course-hero__title { font-size: 36px; line-height: 39px; }      /* = homepage hero title */
+  .h-page, .explore__title { font-size: 32px; line-height: 36px; } /* = homepage section titles */
+  .lead-lg { font-size: 16px; line-height: 24px; }                 /* = homepage .lead */
+  .years-acc__q { font-size: 19px; line-height: 26px; }            /* = homepage FAQ questions */
+  .info-card__label { font-size: 14px; line-height: 21px; }
+  .e-field label { font-weight: 500; font-size: 16px; line-height: 24px; } /* = apply form labels */
+  .btn:not(.btn--sm):not(.btn--xs) { min-height: 49px; padding-inline: 35px; } /* = homepage main buttons */
+  .contact-cards { padding-top: var(--section-gap); }
+  .overview { padding-block: var(--section-gap); }
+  .curriculum { padding-block: var(--section-gap); }
 }
