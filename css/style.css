@@ -1676,27 +1676,100 @@ a.info-card__value:hover { color: var(--red); }
 .enquiry-form__status { grid-column: 1 / -1; font-size: 14px; line-height: 21px; color: var(--ink-80); }
 .enquiry-form__status.is-success { color: #1d6b37; }
 
-/* ---------- Gallery ---------- */
-.gallery-page { padding-block: 75px 80px; }
-.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 41px; align-items: stretch; }
-.photo-right { grid-column: span 2; }
-.photo-col, .photo-pair, .photo-right { display: flex; flex-direction: column; gap: 41px; }
-.photo-pair { flex-direction: row; }
-.photo-pair > .photo-col { flex: 1; min-width: 0; }
-.photo {
-  position: relative;
-  display: block;
-  width: 100%;
-  border-radius: 10px;
+/* ---------- Gallery: exposure carousel ----------
+   A looping row of photos drawn with WebGL (js/main.js). At rest they're sharp;
+   dragged or thrown they streak inside their frames like a long exposure.
+   The centre photo's title rises in underneath. */
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
   overflow: hidden;
-  background: var(--bg-2);
-  border: 1px solid rgba(30, 30, 30, 0.08);
-  cursor: zoom-in;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
-.photo img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
-.photo:hover img { transform: scale(1.035); }
-.photo--grow { flex: 1 1 auto; }
-.photo:focus-visible { outline-offset: 4px; }
+.exposure {
+  position: relative;
+  overflow: hidden;
+  height: calc(100svh - 72px);   /* fills the screen under the sticky header */
+  min-height: 520px;
+  max-height: 980px;
+  background: var(--bg);
+  color: var(--ink);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.exposure:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+.exposure__canvas {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;           /* vertical swipes scroll the page, sideways drags move the row */
+}
+.exposure__canvas:active { cursor: grabbing; }
+.exposure.is-ready .exposure__canvas { display: block; }
+.exposure.is-ready .exposure__source { display: none; }
+.exposure__text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 24px;
+  text-align: center;
+  pointer-events: none;
+  visibility: hidden;
+}
+.exposure.is-entered .exposure__text { visibility: visible; }
+.exposure__title {
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2rem, 4.2vw, 4.25rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+.exposure__caption { margin-top: 8px; overflow: hidden; font-size: 16px; line-height: 24px; }
+.exposure__caption span { opacity: 0.6; }
+.exposure__title span,
+.exposure__caption span { display: block; animation: exposure-rise .8s cubic-bezier(.22, 1, .36, 1) both; }
+.exposure__caption span { animation-delay: .12s; }
+@keyframes exposure-rise { from { transform: translateY(100%); } }
+.exposure__hint {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 18px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(30, 30, 30, 0.6);
+  color: var(--light);
+  font-size: 12px;
+  line-height: 18px;
+  pointer-events: none;
+}
+/* Without WebGL / with reduced motion: a plain scrolling row */
+.exposure:not(.is-ready) { height: auto; min-height: 0; max-height: none; padding-block: 48px; }
+.exposure:not(.is-ready) .exposure__hint,
+.exposure:not(.is-ready) .exposure__text { display: none; }
+.exposure__source {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-inline: 16vw;
+  padding-bottom: 8px;
+}
+.exposure__source li { flex: none; width: min(68vw, 22rem); scroll-snap-align: center; }
+.exposure__source a { display: block; border-radius: 4px; overflow: hidden; }
+.exposure__source img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.exposure__fallback-title { margin-top: 12px; font-size: 18px; line-height: 26px; font-weight: 500; }
 
 .lightbox {
   width: 100%;
@@ -1866,14 +1939,6 @@ a.spec-card:hover { border-color: rgba(121, 0, 0, 0.45); box-shadow: 0 12px 28px
 }
 @media (max-width: 900px) {
   .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .photo-grid { grid-template-columns: 1fr 1fr; gap: 20px; }
-  .photo-grid, .photo-col, .photo-pair, .photo-right { gap: 20px; }
-  .photo-grid > .photo-col { display: contents; }
-  .photo-right { display: contents; }
-  .photo-pair { display: contents; }
-  .photo-pair > .photo-col { display: contents; }
-  .photo { aspect-ratio: 1 / 1 !important; }
-  .photo--grow { grid-column: 1 / -1; aspect-ratio: 880 / 424 !important; }
 }
 @media (max-width: 640px) {
   .page-hero { min-height: 280px; }
@@ -1894,10 +1959,10 @@ a.spec-card:hover { border-color: rgba(121, 0, 0, 0.45); box-shadow: 0 12px 28px
   .enquiry-form { grid-template-columns: 1fr; }
   .e-field--half { grid-column: 1 / -1; }
   .enquiry__map { height: 240px; }
-  .gallery-page { padding-block: var(--section-gap); }
-  .photo-grid { gap: 12px; }
-  .photo-grid, .photo-col, .photo-pair, .photo-right { gap: 12px; }
   .lightbox__img { max-width: calc(100vw - 24px); }
+  .exposure { min-height: 480px; }
+  .exposure__caption { font-size: 14px; line-height: 21px; }
+  .exposure__hint { left: 50%; right: auto; translate: -50% 0; white-space: nowrap; font-size: 11px; }
   .lightbox__btn--prev, .lightbox__btn--next { top: auto; bottom: 14px; margin-top: 0; }
   .lightbox__btn--prev { left: 14px; }
   .lightbox__btn--next { right: 14px; }
@@ -1923,4 +1988,14 @@ a.spec-card:hover { border-color: rgba(121, 0, 0, 0.45); box-shadow: 0 12px 28px
   .contact-cards { padding-top: var(--section-gap); }
   .overview { padding-block: var(--section-gap); }
   .curriculum { padding-block: var(--section-gap); }
+}
+
+/* Gallery carousel on short screens (phones held sideways): fit the screen
+   instead of keeping the tall minimum, so photo and title show together */
+@media (max-height: 560px) {
+  .exposure { min-height: 240px; }
+}
+@media (max-height: 492px) { /* carousel under 420px tall: smaller title, as js/main.js assumes */
+  .exposure__title { font-size: 24px; }
+  .exposure__caption { margin-top: 4px; font-size: 13px; line-height: 18px; }
 }

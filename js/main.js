@@ -660,6 +660,431 @@
     });
   })();
 
+  /* ---------- Gallery: exposure carousel ----------
+     A looping row of photos shot like a long exposure (WebGL2). At rest they sit
+     still and sharp; drag, throw or swipe and each photo streaks inside its frame,
+     more the faster it goes. Clicking a photo or the arrow keys bring one to the
+     middle and its title rises in underneath; clicking the middle photo opens it
+     in the lightbox. Without WebGL, or with reduced motion, the photo list stays
+     as a plain scrolling row. */
+  (function exposureCarousel() {
+    var host = $("[data-exposure]");
+    if (!host) return;
+    var links = $$(".exposure__source [data-lightbox]", host);
+    var canvas = $(".exposure__canvas", host);
+    if (!links.length || !canvas || reduceMotion) return;
+    var gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
+    if (!gl) return;
+
+    var items = links.map(function (a) {
+      var img = $("img", a);
+      return { src: a.getAttribute("href"), alt: img.alt, title: a.dataset.title || img.alt, caption: a.dataset.caption || "" };
+    });
+    var STREAK = 0.7, GAP = 0.08, RADIUS = 4;
+    /* the entry, in seconds: on-screen photos cut in one at a time in a half-size
+       frame (the middle one last), the frame grows, then they spread to their places */
+    var INTRO = { stagger: 0.22, dwell: 0.5, hold: 0.15, grow: 0.9, rest: 0.1, spread: 1.2 };
+    var mod = function (n, m) { return ((n % m) + m) % m; };
+    var clamp01 = function (v) { return Math.max(0, Math.min(1, v)); };
+    var easeInOutCubic = function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+    var easeInOutQuart = function (t) { return t < 0.5 ? 8 * Math.pow(t, 4) : 1 - Math.pow(-2 * t + 2, 4) / 2; };
+    var easeInOutQuartSlope = function (t) { return t < 0.5 ? 32 * Math.pow(t, 3) : 4 * Math.pow(-2 * t + 2, 3); };
+
+    var VERTEX = "#version 300 es\n" +
+      "in vec2 aPos; uniform vec2 uView; uniform vec2 uCard; uniform vec2 uCenter; out vec2 vUv; out vec2 vLocal;\n" +
+      "void main() { vec2 local = (aPos - 0.5) * uCard; vec2 p = uCenter + local;\n" +
+      "  gl_Position = vec4(p.x / (uView.x * 0.5), -p.y / (uView.y * 0.5), 0.0, 1.0); vUv = aPos; vLocal = local; }";
+    /* A photo framed like object-fit: cover, with rounded corners. While it moves,
+       each pixel gathers what passed over it (14 taps, older light fainter), so
+       features trail behind their direction of travel; highlights burn in a little. */
+    var FRAGMENT = "#version 300 es\nprecision highp float;\n" +
+      "in vec2 vUv; in vec2 vLocal; uniform sampler2D uImage; uniform vec2 uImageSize; uniform vec2 uCard;\n" +
+      "uniform float uStreak; uniform float uDir; uniform float uShow; uniform float uRadius; uniform float uPx; out vec4 outColor;\n" +
+      "vec2 cover(vec2 uv, vec2 box, vec2 img) { float rb = box.x / box.y; float ri = img.x / img.y;\n" +
+      "  vec2 s = rb > ri ? vec2(1.0, ri / rb) : vec2(rb / ri, 1.0); return (uv - 0.5) * s + 0.5; }\n" +
+      "void main() {\n" +
+      "  vec2 uv = cover(vUv, uCard, uImageSize);\n" +
+      "  vec2 dx = dFdx(uv); vec2 dy = dFdy(uv);\n" +
+      "  float autoLod = max(0.0, log2(max(length(dx * uImageSize), length(dy * uImageSize))));\n" +
+      "  vec3 c;\n" +
+      "  if (uStreak > 0.0005) {\n" +
+      "    float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;\n" +
+      "    float lod = max(autoLod, log2(uStreak * uImageSize.x / 14.0) - 0.5);\n" +
+      "    vec3 sum = vec3(0.0); vec3 peak = vec3(0.0); float total = 0.0;\n" +
+      "    for (int k = 0; k < 14; k++) {\n" +
+      "      float f = max(0.0, (float(k) + jitter + 0.5) / 14.0);\n" +
+      "      vec3 s = textureLod(uImage, uv + vec2(uDir * f * uStreak, 0.0), lod).rgb;\n" +
+      "      float w = exp(-2.5 * f); sum += s * w; total += w; peak = max(peak, s * (1.0 - 0.6 * f));\n" +
+      "    }\n" +
+      "    c = mix(sum / total, peak, 0.25) * (1.0 + uStreak * 0.7);\n" +
+      "  } else { c = textureGrad(uImage, uv, dx, dy).rgb; }\n" +
+      "  vec2 q = abs(vLocal) - (uCard * 0.5 - uRadius);\n" +
+      "  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;\n" +
+      "  float a = clamp(0.5 - d * uPx, 0.0, 1.0) * uShow;\n" +
+      "  outColor = vec4(c * a, a);\n" +
+      "}";
+
+    /* ---- GL resources (rebuilt if the browser drops and restores the context) ---- */
+    var program, vao, buffer, uniforms;
+    function u(name) {
+      if (!(name in uniforms)) uniforms[name] = gl.getUniformLocation(program, name);
+      return uniforms[name];
+    }
+    function setupGL() {
+      function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+      program = gl.createProgram();
+      gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX));
+      gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+      uniforms = {};
+      vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW);
+      var aPos = gl.getAttribLocation(program, "aPos");
+      gl.enableVertexAttribArray(aPos);
+      gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+      gl.bindVertexArray(null);
+      return true;
+    }
+    if (!setupGL()) return; /* shaders unsupported: keep the plain row */
+
+    var n = items.length;
+    /* the row loops, so short lists repeat to fill the screen on both sides */
+    var slots = n * Math.ceil(11 / n);
+
+    /* each photo is decoded, uploaded with mipmaps, then drawn once into a single
+       pixel so its first real draw mid-throw doesn't stall a frame */
+    function upload(photo) {
+      photo.tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, photo.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, photo.img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+      gl.viewport(0, 0, 1, 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+      photo.ready = true;
+    }
+    var photos = items.map(function (it) {
+      var photo = { tex: null, w: 1, h: 1, ready: false, loaded: false, img: new Image() };
+      photo.img.decoding = "async";
+      photo.img.onload = function () {
+        var done = function () {
+          if (gl.isContextLost()) return;
+          photo.w = photo.img.naturalWidth; photo.h = photo.img.naturalHeight; photo.loaded = true;
+          upload(photo);
+          wake();
+        };
+        photo.img.decode ? photo.img.decode().then(done, done) : done();
+      };
+      photo.img.src = it.src;
+      return photo;
+    });
+
+    canvas.addEventListener("webglcontextlost", function (e) { e.preventDefault(); photos.forEach(function (p) { p.ready = false; }); });
+    canvas.addEventListener("webglcontextrestored", function () {
+      if (!setupGL()) return;
+      photos.forEach(function (p) { if (p.loaded) upload(p); });
+      wake();
+    });
+
+    /* ---- The visible text, keyboard and screen-reader controls ---- */
+    var titleEl = $(".exposure__title", host), captionEl = $(".exposure__caption", host);
+    var srEl = $("[data-ex-sr]", host), textBox = $(".exposure__text", host);
+    function showText(i) {
+      var it = items[i];
+      /* fresh spans restart the rise animation */
+      titleEl.innerHTML = "<span></span>"; titleEl.firstChild.textContent = it.title;
+      captionEl.innerHTML = it.caption ? "<span></span>" : "";
+      if (it.caption) captionEl.firstChild.textContent = it.caption;
+      srEl.textContent = it.alt + ", " + (i + 1) + " of " + n;
+    }
+    var nav = $(".exposure__nav", host);
+    items.forEach(function (it, i) {
+      var li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "Show " + it.title;
+      b.addEventListener("click", function () { go(i); });
+      li.appendChild(b); nav.appendChild(li);
+    });
+    host.tabIndex = 0;
+    host.setAttribute("aria-roledescription", "carousel");
+    host.classList.add("is-ready");
+    var hint = $(".exposure__hint", host);
+    if (hint && window.matchMedia("(pointer: coarse)").matches) hint.textContent = "Swipe to explore · Tap the centre photo to open it";
+
+    /* ---- Motion state ---- */
+    var row = { pos: 0, target: 0, vel: 0 };   /* position in photos (fractional while moving) */
+    var drag = null, seeking = false;          /* seeking: heading for a target (click, keys, wheel) */
+    var view = { w: 1, h: 1, dpr: 1 };
+    var shown = -1, speed = 0, quiet = 0, dir = -1, lastPos = 0;
+    var entry = null, entryWanted = 0, entryDone = false, entryTime = 0, allReadyAt = 0;
+    function growAt() { return entry ? (entry.count - 1) * INTRO.stagger + INTRO.dwell + INTRO.hold : 0; }
+    function spreadAt() { return growAt() + INTRO.grow + INTRO.rest; }
+    function entryEnd() { return spreadAt() + INTRO.spread; }
+
+    function measure() {
+      /* phones give the photo 78% of the width; wider screens less, so neighbours show */
+      var short = view.h < 420; /* phone held sideways: smaller photo and title (matches the CSS) */
+      var cardH = Math.min(view.h * (short ? 0.56 : 0.62), view.w * (view.w < 600 ? 0.78 : 0.6) * 1.25);
+      var cardW = cardH * 0.8;
+      /* photo and text are centred together: the row sits above the middle by half the text's height */
+      var title = titleSize();
+      return { cardW: cardW, cardH: cardH, pitch: cardW * (1 + GAP), y: -(52 + 0.95 * title) / 2 };
+    }
+    function titleSize() { return view.h < 420 ? 24 : Math.min(68, Math.max(32, view.w * 0.042)); }
+    function streakFor(pxPerSecond) { return Math.min(1, Math.abs(pxPerSecond) / 3000) * (0.05 + STREAK * 0.28); }
+
+    /* where a photo is drawn: its place in the row or, during the entry, where the entry has it */
+    function place(off, x) {
+      var resting = { x: x, scale: 1, show: 1, streak: streakFor(speed), dir: dir, order: -1 };
+      if (entryDone) return resting;
+      if (!entry) { resting.show = 0; return resting; }
+      var seq = entry.order.get(Math.round(off));
+      if (seq === undefined) { resting.show = entryTime >= entryEnd() ? 1 : 0; return resting; }
+      var grow = easeInOutCubic(clamp01((entryTime - growAt()) / INTRO.grow));
+      var p = clamp01((entryTime - spreadAt()) / INTRO.spread);
+      return {
+        x: x * easeInOutQuart(p),
+        scale: 0.5 + 0.5 * grow,
+        show: entryTime >= seq * INTRO.stagger ? 1 : 0,
+        streak: streakFor((x * easeInOutQuartSlope(p)) / INTRO.spread),
+        dir: Math.sign(x) || 1,
+        order: seq
+      };
+    }
+
+    function resize() {
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      view = { w: canvas.clientWidth, h: canvas.clientHeight, dpr: canvas.width / Math.max(1, canvas.clientWidth) };
+      var m = measure();
+      var textTop = view.h / 2 + m.y + m.cardH / 2 + 20;
+      textBox.style.top = textTop + "px";
+      /* the hint only shows when there's comfortable room under the caption */
+      if (hint) {
+        var title = titleSize();
+        var textBottom = textTop + 0.95 * title + 8 + 24;
+        hint.style.display = view.h - textBottom < 64 ? "none" : "";
+      }
+      wake();
+    }
+
+    function draw() {
+      var m = measure();
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+      gl.uniform2f(u("uView"), view.w, view.h);
+      gl.uniform1f(u("uRadius"), RADIUS);
+      gl.uniform1f(u("uPx"), view.dpr);
+      gl.uniform1i(u("uImage"), 0);
+      gl.activeTexture(gl.TEXTURE0);
+      var list = [];
+      for (var k = 0; k < slots; k++) {
+        var off = mod(k - row.pos + slots / 2, slots) - slots / 2;
+        var x = off * m.pitch, photo = photos[k % n];
+        if (Math.abs(x) > view.w / 2 + m.cardW || !photo.ready) continue;
+        var at = place(off, x);
+        if (at.show > 0) { at.photo = photo; list.push(at); }
+      }
+      list.sort(function (a, b) { return a.order - b.order; }); /* later arrivals on top */
+      list.forEach(function (c) {
+        gl.uniform2f(u("uCenter"), c.x, m.y);
+        gl.uniform2f(u("uCard"), m.cardW * c.scale, m.cardH * c.scale);
+        gl.uniform2f(u("uImageSize"), c.photo.w, c.photo.h);
+        gl.uniform1f(u("uShow"), c.show);
+        gl.uniform1f(u("uStreak"), c.streak);
+        gl.uniform1f(u("uDir"), c.dir);
+        gl.bindTexture(gl.TEXTURE_2D, c.photo.tex);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      });
+      gl.bindVertexArray(null);
+    }
+
+    function frame(dt, now) {
+      if (!entryDone && !entry && entryWanted) {
+        if (!allReadyAt && photos.every(function (p) { return p.ready; })) allReadyAt = now;
+        if ((allReadyAt && now - allReadyAt > 150) || now - entryWanted > 2500) {
+          /* the stack: every photo that will be on screen, outermost first, the middle one last */
+          var m0 = measure();
+          var reach = Math.min(Math.floor((slots - 1) / 2), Math.ceil((view.w / 2 + m0.cardW / 2) / m0.pitch));
+          var order = new Map();
+          for (var d = reach; d >= 1; d--) { order.set(d, order.size); order.set(-d, order.size); }
+          order.set(0, order.size);
+          entry = { start: now, order: order, count: order.size };
+          row.pos = row.target = lastPos = row.vel = 0;
+          seeking = false;
+        }
+      }
+      if (entry) {
+        entryTime = (now - entry.start) / 1000;
+        if (entryTime > entryEnd()) {
+          entry = null;
+          entryDone = true;
+          host.classList.add("is-entered");
+          showText(shown < 0 ? 0 : shown);
+        }
+      }
+
+      if (entry) {
+        /* the row holds still; the entry moves the photos */
+      } else if (!drag && seeking) {
+        var k = 60; /* critically damped spring: quick, no overshoot */
+        row.vel += (k * (row.target - row.pos) - 2 * Math.sqrt(k) * row.vel) * dt;
+        row.pos += row.vel * dt;
+      } else if (!drag) {
+        row.pos += row.vel * dt; /* momentum, eased out by friction */
+        row.vel *= Math.exp(-dt * 3.2);
+      }
+      if (Math.abs(row.pos - lastPos) > 1e-5) dir = row.pos > lastPos ? -1 : 1;
+      speed += ((Math.abs(row.pos - lastPos) * measure().pitch) / dt - speed) * (1 - Math.exp(-dt * 10));
+      lastPos = row.pos;
+
+      var settled = !drag && (seeking ? Math.abs(row.target - row.pos) < 0.0004 && Math.abs(row.vel) < 0.002 : Math.abs(row.vel) < 0.004);
+      if (settled) {
+        if (seeking) row.pos = row.target;
+        row.vel = 0;
+        seeking = false;
+      }
+      quiet = settled && speed < 2 ? quiet + dt : 0;
+
+      var index = mod(Math.round(row.pos), slots) % n;
+      if (index !== shown) {
+        shown = index;
+        if (entryDone) showText(index);
+      }
+      draw();
+      return quiet < 0.3 || (!!entryWanted && !entryDone); /* keep running until streaks settle */
+    }
+
+    /* runs while on screen and the tab is visible; sleeps once nothing moves */
+    var raf = 0, last = 0, onScreen = true;
+    function tick(now) {
+      var dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
+      last = now;
+      raf = frame(dt, now) && onScreen && !document.hidden ? requestAnimationFrame(tick) : 0;
+      if (!raf) last = 0;
+    }
+    function wake() { if (!raf && onScreen && !document.hidden) raf = requestAnimationFrame(tick); }
+
+    new ResizeObserver(resize).observe(canvas);
+    new IntersectionObserver(function (entries) {
+      var e = entries[0];
+      onScreen = e.isIntersecting;
+      if (e.intersectionRatio >= 0.3 && !entryWanted) entryWanted = performance.now();
+      wake();
+    }, { threshold: [0, 0.3] }).observe(host);
+    document.addEventListener("visibilitychange", wake);
+
+    function step(d) {
+      if (entry) return;
+      row.target = Math.round(seeking ? row.target : row.pos) + d;
+      seeking = true;
+      wake();
+    }
+    function go(index) { /* the shortest way round to a copy of that photo */
+      if (entry) return;
+      var here = Math.round(seeking ? row.target : row.pos), best = Infinity;
+      for (var k = 0; k < slots; k++) {
+        if (k % n !== index) continue;
+        var off = mod(k - here + slots / 2, slots) - slots / 2;
+        if (Math.abs(off) < Math.abs(best)) best = off;
+      }
+      row.target = here + best;
+      seeking = true;
+      wake();
+    }
+    function openCurrent() { if (entryDone && shown >= 0) links[shown].click(); }
+
+    host.addEventListener("keydown", function (e) {
+      if (e.target !== host) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+      if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openCurrent(); }
+    });
+
+    /* ---- Drag, throw, click ---- */
+    canvas.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || entry) return;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      drag = { x: e.clientX, t: performance.now(), moved: 0, id: e.pointerId };
+      row.vel = 0;
+      seeking = false;
+      wake();
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var now = performance.now();
+      var dt = Math.max(1, now - drag.t) / 1000;
+      var dx = e.clientX - drag.x;
+      var d = -dx / measure().pitch;
+      row.pos += d;
+      row.vel = row.vel * 0.5 + (d / dt) * 0.5;
+      drag.moved += Math.abs(dx);
+      drag.x = e.clientX; drag.t = now;
+      wake();
+    });
+    function onUp(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var click = drag.moved < 6 && e.type === "pointerup";
+      if (performance.now() - drag.t > 90) row.vel = 0; /* a pause before letting go means no throw */
+      drag = null;
+      if (click) {
+        /* the photo under the pointer comes to the middle; the middle one opens */
+        var m = measure(), b = canvas.getBoundingClientRect();
+        var x = e.clientX - b.left - view.w / 2;
+        var y = e.clientY - b.top - view.h / 2 - m.y;
+        var frac = row.pos - Math.round(row.pos);
+        var off = Math.round(x / m.pitch + frac);
+        if (Math.abs(x - (off - frac) * m.pitch) <= m.cardW / 2 && Math.abs(y) <= m.cardH / 2) {
+          if (off === 0 && Math.abs(frac) < 0.02) { host.focus({ preventScroll: true }); openCurrent(); }
+          else { row.target = Math.round(row.pos) + off; seeking = true; }
+        }
+      } else {
+        row.vel = Math.max(-20, Math.min(20, row.vel)); /* cap a flick */
+      }
+      wake();
+    }
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
+    /* sideways scrolling (trackpad swipe, or Shift + wheel) moves the row;
+       up/down scrolling is left to the page so the carousel never traps it */
+    canvas.addEventListener("wheel", function (e) {
+      var delta = e.shiftKey && !e.deltaX ? e.deltaY : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+      if (!delta) return;
+      e.preventDefault();
+      if (entry) return;
+      if (!seeking) row.target = row.pos;
+      row.target += (delta * (e.deltaMode === 1 ? 16 : 1)) / measure().pitch;
+      seeking = true;
+      wake();
+    }, { passive: false });
+
+    /* hover cursor: zoom-in over the middle photo, grab elsewhere */
+    canvas.addEventListener("pointermove", function (e) {
+      if (drag || !entryDone) return;
+      var m = measure(), b = canvas.getBoundingClientRect();
+      var x = e.clientX - b.left - view.w / 2, y = e.clientY - b.top - view.h / 2 - m.y;
+      var centre = Math.abs(x) <= m.cardW / 2 && Math.abs(y) <= m.cardH / 2 && !seeking && Math.abs(row.vel) < 0.01;
+      canvas.style.cursor = centre ? "zoom-in" : "";
+    });
+
+    resize();
+  })();
+
   /* ---------- Gallery: lightbox ---------- */
   (function lightbox() {
     var box = $("#lightbox");
@@ -667,7 +1092,7 @@
     var photos = $$("[data-lightbox]");
     var img = $(".lightbox__img", box);
     var count = $(".lightbox__count", box);
-    var index = 0;
+    var index = 0, opener = null;
     function show(i) {
       index = (i + photos.length) % photos.length;
       var src = photos[index].getAttribute("href");
@@ -678,6 +1103,9 @@
     photos.forEach(function (a, i) {
       a.addEventListener("click", function (e) {
         e.preventDefault();
+        /* the gallery carousel opens photos through these hidden links:
+           return focus to the carousel rather than the hidden link */
+        opener = document.activeElement !== document.body ? document.activeElement : a;
         show(i);
         box.showModal();
         document.documentElement.style.overflow = "hidden";
@@ -685,7 +1113,8 @@
     });
     box.addEventListener("close", function () {
       document.documentElement.style.overflow = "";
-      photos[index].focus({ preventScroll: true });
+      var back = opener && opener.isConnected && opener.getClientRects().length ? opener : photos[index];
+      back.focus({ preventScroll: true });
     });
     $("[data-lb-prev]", box).addEventListener("click", function () { show(index - 1); });
     $("[data-lb-next]", box).addEventListener("click", function () { show(index + 1); });

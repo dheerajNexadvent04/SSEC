@@ -77,27 +77,52 @@
     </section>
 
     <!-- ============ PHOTOS ============ -->
-    <section class="gallery-page" aria-label="Photos from SSEC">
-      <div class="container photo-grid">
-        <div class="photo-col reveal">
-          <a class="photo" href="assets/images/gallery/photo-1.jpg" data-lightbox style="aspect-ratio:418/400"><img src="assets/images/gallery/photo-1.jpg" alt="Student reviewing his answer sheet during an exam" width="418" height="400" loading="lazy"></a>
-          <a class="photo" href="assets/images/gallery/photo-4.jpg" data-lightbox style="aspect-ratio:418/440"><img src="assets/images/gallery/photo-4.jpg" alt="Students writing at their desks during a class" width="418" height="440" loading="lazy"></a>
-          <a class="photo photo--grow" href="assets/images/gallery/photo-7.jpg" data-lightbox style="aspect-ratio:418/464"><img src="assets/images/gallery/photo-7.jpg" alt="Rows of students working in a classroom" width="418" height="464" loading="lazy"></a>
-        </div>
-        <div class="photo-right">
-          <div class="photo-pair">
-            <div class="photo-col reveal" style="--d:.08s">
-              <a class="photo" href="assets/images/gallery/photo-2.jpg" data-lightbox style="aspect-ratio:418/528"><img src="assets/images/gallery/photo-2.jpg" alt="Students and a teacher smiling during a colour activity on the classroom floor" width="418" height="528" loading="lazy"></a>
-              <a class="photo" href="assets/images/gallery/photo-5.jpg" data-lightbox style="aspect-ratio:418/366"><img src="assets/images/gallery/photo-5.jpg" alt="Group of SSEC students in white lab coats" width="418" height="366" loading="lazy"></a>
-            </div>
-            <div class="photo-col reveal" style="--d:.16s">
-              <a class="photo" href="assets/images/gallery/photo-3.jpg" data-lightbox style="aspect-ratio:418/428"><img src="assets/images/gallery/photo-3.jpg" alt="Students studying their notes in a bright classroom" width="418" height="428" loading="lazy"></a>
-              <a class="photo" href="assets/images/gallery/photo-6.jpg" data-lightbox style="aspect-ratio:418/466"><img src="assets/images/gallery/photo-6.jpg" alt="Classroom of students writing an assessment" width="418" height="466" loading="lazy"></a>
-            </div>
-          </div>
-          <a class="photo photo--grow photo--wide" href="assets/images/gallery/photo-8.jpg" data-lightbox style="aspect-ratio:880/424"><img src="assets/images/gallery/photo-8.jpg" alt="Class of students in lab coats attending a lecture" width="880" height="424" loading="lazy"></a>
-        </div>
+    <section class="exposure" data-exposure aria-label="Photos from SSEC">
+      <!-- The photos. Script draws them as a long-exposure carousel on the canvas
+           (repeating them to fill the loop); without WebGL, or with reduced motion,
+           this list is a plain scrolling row. Each link opens the lightbox. -->
+      <ul class="exposure__source">
+        <li>
+          <a href="assets/images/gallery/photo-1.jpg" data-lightbox data-title="Exam Day" data-caption="Assessments"><img src="assets/images/gallery/photo-1.jpg" alt="Student reviewing his answer sheet during an exam" loading="lazy"></a>
+          <p class="exposure__fallback-title">Exam Day</p>
+        </li>
+        <li>
+          <a href="assets/images/gallery/photo-2.jpg" data-lightbox data-title="Colour Activity" data-caption="Classroom activity"><img src="assets/images/gallery/photo-2.jpg" alt="Students and a teacher smiling during a colour activity on the classroom floor" loading="lazy"></a>
+          <p class="exposure__fallback-title">Colour Activity</p>
+        </li>
+        <li>
+          <a href="assets/images/gallery/photo-3.jpg" data-lightbox data-title="Study Hour" data-caption="Classroom"><img src="assets/images/gallery/photo-3.jpg" alt="Students studying their notes in a bright classroom" loading="lazy"></a>
+          <p class="exposure__fallback-title">Study Hour</p>
+        </li>
+        <li>
+          <a href="assets/images/gallery/photo-4.jpg" data-lightbox data-title="In Class" data-caption="Classroom"><img src="assets/images/gallery/photo-4.jpg" alt="Students writing at their desks during a class" loading="lazy"></a>
+          <p class="exposure__fallback-title">In Class</p>
+        </li>
+        <li>
+          <a href="assets/images/gallery/photo-5.jpg" data-lightbox data-title="Lab Coat Batch" data-caption="Paramedical students"><img src="assets/images/gallery/photo-5.jpg" alt="Group of SSEC students in white lab coats" loading="lazy"></a>
+          <p class="exposure__fallback-title">Lab Coat Batch</p>
+        </li>
+        <li>
+          <a href="assets/images/gallery/photo-6.jpg" data-lightbox data-title="Assessment" data-caption="Assessments"><img src="assets/images/gallery/photo-6.jpg" alt="Classroom of students writing an assessment" loading="lazy"></a>
+          <p class="exposure__fallback-title">Assessment</p>
+        </li>
+        <li>
+          <a href="assets/images/gallery/photo-7.jpg" data-lightbox data-title="Classroom" data-caption="Daily learning"><img src="assets/images/gallery/photo-7.jpg" alt="Rows of students working in a classroom" loading="lazy"></a>
+          <p class="exposure__fallback-title">Classroom</p>
+        </li>
+        <li>
+          <a href="assets/images/gallery/photo-8.jpg" data-lightbox data-title="Lecture Hall" data-caption="Paramedical lecture"><img src="assets/images/gallery/photo-8.jpg" alt="Class of students in lab coats attending a lecture" loading="lazy"></a>
+          <p class="exposure__fallback-title">Lecture Hall</p>
+        </li>
+      </ul>
+      <canvas class="exposure__canvas" aria-hidden="true"></canvas>
+      <ul class="exposure__nav sr-only"></ul>
+      <div class="exposure__text" aria-live="polite">
+        <p class="sr-only" data-ex-sr></p>
+        <p class="exposure__title" aria-hidden="true"><span></span></p>
+        <p class="exposure__caption" aria-hidden="true"><span></span></p>
       </div>
+      <p class="exposure__hint" aria-hidden="true">Drag or use ← → · Click the centre photo to open it</p>
     </section>
   </main>
 
